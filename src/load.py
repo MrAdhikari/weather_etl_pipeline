@@ -1,5 +1,6 @@
 import pandas as pd
-from sqlalchemy import create_engine
+from sqlalchemy import MetaData, Table, create_engine
+from sqlalchemy.dialects.postgresql import insert
 import sys
 from config import Config
 from utils import setup_logger
@@ -32,8 +33,29 @@ def load_data_to_postgresql(df, table_name="weather_data"):
     engine = create_database_engine()
 
     try:
-        # Load DataFrame into PostgreSQL table
-        df.to_sql(table_name, engine, if_exists='replace', index=False)
+        records = df.to_dict(orient="records")
+        if not records:
+            logger.info("No data to load into the table %s.", table_name)
+            return
+
+        with engine.begin() as connection:
+            target_table = Table(table_name, MetaData(), autoload_with=connection)
+            statement = insert(target_table).values(records)
+            update_columns = {
+                column: statement.excluded[column]
+                for column in df.columns
+                if column != "date"
+            }
+            if update_columns:
+                statement = statement.on_conflict_do_update(
+                    index_elements=[target_table.c.date],
+                    set_=update_columns,
+                )
+            else:
+                statement = statement.on_conflict_do_nothing(
+                    index_elements=[target_table.c.date],
+                )
+            connection.execute(statement)
         logger.info(f"Data loaded into the table {table_name} successfully!")
     except Exception as e:
         logger.error(f"Error loading data to PostgreSQL: {e}")

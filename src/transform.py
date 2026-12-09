@@ -56,7 +56,7 @@ def transform_data(weather_data):
         df["wind_speed"] = pd.to_numeric(df["wind_speed"], errors='coerce')
 
         # Handle missing values
-        df.fillna(method='ffill', inplace=True)  # Forward fill missing values
+        df.ffill(inplace=True)
         df.dropna(inplace=True)  # Drop any remaining missing values
 
         # Clean column names

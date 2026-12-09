@@ -6,6 +6,11 @@
 
 This project demonstrates an ETL (Extract, Transform, Load) pipeline that integrates weather and air quality data for a specified city over a defined time period. The data is extracted from external APIs, transformed (cleaned and processed), and loaded into a PostgreSQL database. The goal of this project is to provide a clean, well-structured dataset for further analysis or reporting.
 
+
+#added later
+The pipeline currently extracts daily weather observations from Visual Crossing, saves the raw response to `weather_data.json`, transforms the relevant fields into `transformed_weather_data.csv`, and loads the cleaned records into the `weather_data` PostgreSQL table. Loading inserts new dates and updates existing dates without dropping the table or its dependent constraints. The extraction stage also supports historical AirVisual air-quality data, and the database schema provides `air_quality_data` and `merged_data` tables for location-and-date-based analysis. Configuration, API credentials, and database connection details are supplied through environment variables.
+
+
 ## **Project Structure**
 ```
 ├── src

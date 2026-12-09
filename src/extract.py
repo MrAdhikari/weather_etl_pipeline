@@ -8,6 +8,9 @@ from utils import setup_logger
 # Initialize logger
 logger = setup_logger(__name__)
 
+def _redact_api_key(message, api_key):
+    return message.replace(api_key, "[REDACTED]") if api_key else message
+
 def fetch_weather_data(city, start_date, end_date):
     """
     Fetch weather data for a given location and date range from the Visual Crossing API.
@@ -20,12 +23,16 @@ def fetch_weather_data(city, start_date, end_date):
     Returns:
         dict: The weather data as a Python dictionary.
     """
-    # API request URL
-    url = f"https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services/timeline/{city}/{start_date}/{end_date}?unitGroup=metric&include=days&key={Config.VISUALCROSSING_API_KEY}&contentType=json"
+    url = f"https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services/timeline/{city}/{start_date}/{end_date}"
+    params = {
+        "unitGroup": "metric",
+        "include": "days",
+        "key": Config.VISUALCROSSING_API_KEY,
+        "contentType": "json",
+    }
 
     try:
-        # Make the API request
-        response = requests.get(url)
+        response = requests.get(url, params=params, timeout=30)
         response.raise_for_status()  # Raise an exception for any error response
 
         # Parse the response JSON
@@ -33,11 +40,16 @@ def fetch_weather_data(city, start_date, end_date):
         return weather_data
 
     except requests.exceptions.HTTPError as http_err:
-        logger.error(f"HTTP error occurred: {http_err}")
+        error_response = http_err.response
+        if error_response is not None:
+            detail = _redact_api_key(error_response.text, Config.VISUALCROSSING_API_KEY)
+            logger.error("Weather API returned HTTP %s: %s", error_response.status_code, detail)
+        else:
+            logger.error("Weather API request failed: %s", _redact_api_key(str(http_err), Config.VISUALCROSSING_API_KEY))
         sys.exit(1)
 
     except Exception as err:
-        logger.error(f"An error occurred: {err}")
+        logger.error("Weather API request failed: %s", _redact_api_key(str(err), Config.VISUALCROSSING_API_KEY))
         sys.exit(1)
 
 def fetch_historical_air_quality_data(city, state, country, start_date, end_date):
@@ -54,12 +66,18 @@ def fetch_historical_air_quality_data(city, state, country, start_date, end_date
     Returns:
         dict: The air quality data as a Python dictionary.
     """
-    url = (f"https://api.airvisual.com/v2/history?city={city}&state={state}&country={country}"
-           f"&start={start_date}&end={end_date}&key={Config.AIRVISUAL_API_KEY}")
+    url = "https://api.airvisual.com/v2/history"
+    params = {
+        "city": city,
+        "state": state,
+        "country": country,
+        "start": start_date,
+        "end": end_date,
+        "key": Config.AIRVISUAL_API_KEY,
+    }
 
     try:
-        # Make the API request
-        response = requests.get(url)
+        response = requests.get(url, params=params, timeout=30)
         response.raise_for_status()  # Raise an exception for any error response
 
         # Parse the response JSON
@@ -67,11 +85,16 @@ def fetch_historical_air_quality_data(city, state, country, start_date, end_date
         return air_quality_data
 
     except requests.exceptions.HTTPError as http_err:
-        logger.error(f"HTTP error occurred: {http_err}")
+        error_response = http_err.response
+        if error_response is not None:
+            detail = _redact_api_key(error_response.text, Config.AIRVISUAL_API_KEY)
+            logger.error("AirVisual API returned HTTP %s: %s", error_response.status_code, detail)
+        else:
+            logger.error("AirVisual API request failed: %s", _redact_api_key(str(http_err), Config.AIRVISUAL_API_KEY))
         sys.exit(1)
 
     except Exception as err:
-        logger.error(f"An error occurred: {err}")
+        logger.error("AirVisual API request failed: %s", _redact_api_key(str(err), Config.AIRVISUAL_API_KEY))
         sys.exit(1)
 
 def main():
